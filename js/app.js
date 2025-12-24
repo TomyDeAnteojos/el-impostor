@@ -7,6 +7,7 @@ const DEFAULT_STATE = {
         { id: 3, name: 'Jugador 3' }
     ],
     impostorCount: 1,
+    srBlancoCount: 0,
     impostorHint: true,
     selectedPackages: [],
     duration: 3
@@ -60,6 +61,14 @@ function initLoadingScreen() {
     const loadingBar = document.querySelector('.loading-bar');
     const percentageText = document.querySelector('.loading-percentage');
     if (!loadingScreen) return;
+
+    // Check if loading animation is disabled
+    const showLoadingAnimation = localStorage.getItem('showLoadingAnimation') !== 'false';
+    if (!showLoadingAnimation) {
+        loadingScreen.style.display = 'none';
+        updateMenuDisplay();
+        return;
+    }
 
     let progress = 0;
     const interval = setInterval(() => {

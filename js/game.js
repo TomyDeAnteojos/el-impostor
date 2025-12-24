@@ -2,6 +2,7 @@
 let gameState = {
     players: [],
     impostors: [],
+    srBlancos: [],
     currentPlayerIndex: 0,
     secretWord: '',
     impostorWord: '',
@@ -11,7 +12,8 @@ let gameState = {
     eliminated: [],
     selectedVote: null,
     gameMode: 'clasico',
-    impostorHint: true
+    impostorHint: true,
+    pendingSrBlanco: null // Sr. Blanco waiting for last chance
 };
 
 // ===== Initialize Game =====
@@ -23,6 +25,7 @@ function initGame() {
     gameState.impostorHint = state.impostorHint !== false;
     gameState.eliminated = [];
     gameState.currentPlayerIndex = 0;
+    gameState.pendingSrBlanco = null;
 
     // Select random word from selected packages
     const selectedPkgs = state.selectedPackages && state.selectedPackages.length > 0
@@ -40,32 +43,45 @@ function initGame() {
     gameState.secretWord = words[idx1];
     gameState.impostorWord = words[idx2];
 
-    // Assign impostors based on game mode
-    assignImpostors(state);
+    // Assign roles based on game mode
+    assignRoles(state);
 
     // Show first player
     showPlayer(0);
     setupCardReveal();
 }
 
-function assignImpostors(state) {
+function assignRoles(state) {
     const playerCount = gameState.players.length;
     let impostorCount = state.impostorCount || 1;
+    let srBlancoCount = state.srBlancoCount || 0;
 
     if (gameState.gameMode === 'caos') {
         // Random number of impostors (1 to max possible)
-        const maxImpostors = Math.max(1, Math.floor((playerCount - 1) / 2));
-        impostorCount = Math.floor(Math.random() * maxImpostors) + 1;
+        const maxBad = Math.max(1, playerCount - 2);
+        const totalBad = Math.floor(Math.random() * maxBad) + 1;
+        impostorCount = totalBad;
+        srBlancoCount = 0;
     }
 
-    // Randomly select impostor indices
-    const indices = [];
-    while (indices.length < impostorCount) {
-        const idx = Math.floor(Math.random() * playerCount);
-        if (!indices.includes(idx)) indices.push(idx);
+    // Collect all available indices
+    const availableIndices = Array.from({ length: playerCount }, (_, i) => i);
+
+    // Shuffle
+    for (let i = availableIndices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [availableIndices[i], availableIndices[j]] = [availableIndices[j], availableIndices[i]];
     }
 
-    gameState.impostors = indices;
+    // Assign impostors
+    gameState.impostors = availableIndices.slice(0, impostorCount);
+
+    // Assign Sr. Blancos (only in mystery mode)
+    if (gameState.gameMode === 'misterio') {
+        gameState.srBlancos = availableIndices.slice(impostorCount, impostorCount + srBlancoCount);
+    } else {
+        gameState.srBlancos = [];
+    }
 }
 
 // ===== Card Reveal Mechanics =====
@@ -104,13 +120,11 @@ function setupCardReveal() {
 
         const diff = startY - currentY;
         if (diff > 150) {
-            // Revealed
             hasRevealed = true;
             front.style.transform = 'translateY(-400px)';
             back.style.transform = 'translateY(-400px)';
             nextBtn.classList.add('visible');
         } else {
-            // Snap back
             front.style.transform = 'translateY(0)';
             back.style.transform = 'translateY(0)';
         }
@@ -135,7 +149,6 @@ function resetCardReveal() {
     back.style.transform = 'translateY(0)';
     nextBtn.classList.remove('visible');
 
-    // Re-setup event listeners
     setupCardReveal();
 }
 
@@ -143,6 +156,7 @@ function resetCardReveal() {
 function showPlayer(index) {
     const player = gameState.players[index];
     const isImpostor = gameState.impostors.includes(index);
+    const isSrBlanco = gameState.srBlancos.includes(index);
 
     document.getElementById('currentPlayerName').textContent = player.name;
 
@@ -150,7 +164,13 @@ function showPlayer(index) {
     const word = document.getElementById('secretWord');
     const hint = document.getElementById('secretHint');
 
-    if (isImpostor) {
+    if (isSrBlanco) {
+        // Sr. Blanco - doesn't know the word at all
+        badge.textContent = 'SR. BLANCO';
+        badge.className = 'role-badge sr-blanco';
+        word.textContent = '???';
+        hint.textContent = '¡Eres Sr. Blanco! No conoces la palabra. Si te eliminan, tendrás una última oportunidad.';
+    } else if (isImpostor) {
         badge.textContent = 'IMPOSTOR';
         badge.className = 'role-badge impostor';
 
@@ -179,7 +199,6 @@ function nextPlayer() {
     gameState.currentPlayerIndex++;
 
     if (gameState.currentPlayerIndex >= gameState.players.length) {
-        // All players have seen their roles, start timer
         startTimer();
     } else {
         showPlayer(gameState.currentPlayerIndex);
@@ -206,7 +225,6 @@ function startTimer() {
 
         if (gameState.timeRemaining <= 0) {
             clearInterval(gameState.timerInterval);
-            // Time's up - impostors win
             showResult(false, 'El tiempo se agotó');
         }
     }, 1000);
@@ -233,7 +251,6 @@ function hideVoting() {
     document.getElementById('timerScreen').style.display = 'flex';
     gameState.selectedVote = null;
 
-    // Resume timer
     const totalTime = gameState.duration * 60;
     gameState.timerInterval = setInterval(() => {
         gameState.timeRemaining--;
@@ -271,26 +288,41 @@ function confirmVote() {
     if (gameState.selectedVote === null) return;
 
     const votedIndex = gameState.selectedVote;
-    const isImpostor = gameState.impostors.includes(votedIndex);
+    const isSrBlanco = gameState.srBlancos.includes(votedIndex);
 
+    // If Sr. Blanco is voted out, give them a last chance
+    if (isSrBlanco) {
+        gameState.pendingSrBlanco = votedIndex;
+        showSrBlancoModal();
+        return;
+    }
+
+    // Normal elimination
+    processElimination(votedIndex);
+}
+
+function processElimination(votedIndex) {
     gameState.eliminated.push(votedIndex);
 
-    // Check if all impostors eliminated
+    // Check win conditions
     const remainingImpostors = gameState.impostors.filter(i => !gameState.eliminated.includes(i));
+    const remainingSrBlancos = gameState.srBlancos.filter(i => !gameState.eliminated.includes(i));
+    const remainingBadGuys = remainingImpostors.length + remainingSrBlancos.length;
 
-    if (remainingImpostors.length === 0) {
-        // Civilians win!
+    // Check if all bad guys eliminated
+    if (remainingBadGuys === 0) {
         showResult(true, '¡Todos los impostores fueron eliminados!');
         return;
     }
 
-    // Check if impostors equal or outnumber civilians
+    // Check if bad guys equal or outnumber civilians
     const remainingCivils = gameState.players.filter((p, i) =>
-        !gameState.impostors.includes(i) && !gameState.eliminated.includes(i)
+        !gameState.impostors.includes(i) &&
+        !gameState.srBlancos.includes(i) &&
+        !gameState.eliminated.includes(i)
     ).length;
 
-    if (remainingImpostors.length >= remainingCivils) {
-        // Impostors win!
+    if (remainingBadGuys >= remainingCivils) {
         showResult(false, '¡Los impostores dominan!');
         return;
     }
@@ -300,12 +332,51 @@ function confirmVote() {
     hideVoting();
 }
 
+// ===== Sr. Blanco Last Chance =====
+function showSrBlancoModal() {
+    document.getElementById('votingScreen').style.display = 'none';
+    document.getElementById('srBlancoModal').style.display = 'flex';
+    document.getElementById('srBlancoGuess').value = '';
+    document.getElementById('srBlancoGuess').focus();
+
+    const player = gameState.players[gameState.pendingSrBlanco];
+    document.getElementById('srBlancoPlayerName').textContent = player.name;
+}
+
+function hideSrBlancoModal() {
+    document.getElementById('srBlancoModal').style.display = 'none';
+}
+
+function submitSrBlancoGuess() {
+    const guess = document.getElementById('srBlancoGuess').value.trim().toLowerCase();
+    const secretWord = gameState.secretWord.toLowerCase();
+
+    hideSrBlancoModal();
+
+    if (guess === secretWord) {
+        // Sr. Blanco wins!
+        showResult(false, '¡Sr. Blanco adivinó la palabra!', true);
+    } else {
+        // Sr. Blanco loses, continue with elimination
+        processElimination(gameState.pendingSrBlanco);
+    }
+
+    gameState.pendingSrBlanco = null;
+}
+
+function skipSrBlancoGuess() {
+    hideSrBlancoModal();
+    processElimination(gameState.pendingSrBlanco);
+    gameState.pendingSrBlanco = null;
+}
+
 // ===== Results =====
-function showResult(civilsWin, message) {
+function showResult(civilsWin, message, srBlancoWin = false) {
     clearInterval(gameState.timerInterval);
 
     document.getElementById('timerScreen').style.display = 'none';
     document.getElementById('votingScreen').style.display = 'none';
+    document.getElementById('srBlancoModal').style.display = 'none';
     document.getElementById('resultScreen').style.display = 'flex';
 
     const icon = document.getElementById('resultIcon');
@@ -317,6 +388,10 @@ function showResult(civilsWin, message) {
         icon.textContent = '🎉';
         title.textContent = '¡Victoria Civil!';
         title.className = 'result-title win';
+    } else if (srBlancoWin) {
+        icon.textContent = '🎩';
+        title.textContent = '¡Victoria Sr. Blanco!';
+        title.className = 'result-title lose';
     } else {
         icon.textContent = '🎭';
         title.textContent = '¡Victoria Impostor!';

@@ -9,6 +9,25 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/styles.css">
+    <style>
+        .chaos-notice {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            border-radius: var(--radius-sm);
+            padding: 15px;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .chaos-notice h4 {
+            font-size: 1.1rem;
+            margin-bottom: 5px;
+        }
+
+        .chaos-notice p {
+            font-size: 0.85rem;
+            opacity: 0.9;
+        }
+    </style>
 </head>
 
 <body>
@@ -25,7 +44,14 @@
 
         <div class="players-list" id="playersList"></div>
 
-        <div class="settings-section">
+        <!-- Chaos mode notice -->
+        <div class="chaos-notice" id="chaosNotice" style="display:none;">
+            <h4>🌀 Modo Caos Activado</h4>
+            <p>La cantidad de impostores será aleatoria. ¡Puede ser uno... o pueden ser todos!</p>
+        </div>
+
+        <!-- Impostor section - hidden in Chaos mode -->
+        <div class="settings-section" id="impostorSection">
             <h4>Cantidad de Impostores</h4>
             <div class="counter-control">
                 <button class="counter-btn" id="decreaseImpostor" onclick="changeImpostorCount(-1)">−</button>
@@ -34,7 +60,21 @@
             </div>
         </div>
 
-        <div class="settings-section">
+        <!-- Sr. Blanco section - only visible in Mystery mode -->
+        <div class="settings-section" id="srBlancoSection" style="display:none;">
+            <h4>🎩 Cantidad de Sr. Blanco</h4>
+            <div class="counter-control">
+                <button class="counter-btn" id="decreaseSrBlanco" onclick="changeSrBlancoCount(-1)">−</button>
+                <span class="counter-value" id="srBlancoCount">0</span>
+                <button class="counter-btn" id="increaseSrBlanco" onclick="changeSrBlancoCount(1)">+</button>
+            </div>
+            <p style="font-size:0.8rem; color:var(--light); opacity:0.7; margin-top:10px; text-align:center;">
+                Sr. Blanco no conoce la palabra. Si lo eliminan, tiene una última oportunidad de adivinarla.
+            </p>
+        </div>
+
+        <!-- Hint toggle - hidden in Chaos mode -->
+        <div class="settings-section" id="hintSection">
             <div class="toggle-container">
                 <span>Pista para impostores</span>
                 <div class="toggle-switch active" id="hintToggle" onclick="toggleHint()"></div>
@@ -53,18 +93,34 @@
     <script>
         let players = [];
         let impostorCount = 1;
+        let srBlancoCount = 0;
         let impostorHint = true;
         let hasChanges = false;
         let originalState = null;
+        let gameMode = 'clasico';
 
         function init() {
             const state = getGameState();
             players = [...state.players];
             impostorCount = state.impostorCount || 1;
+            srBlancoCount = state.srBlancoCount || 0;
             impostorHint = state.impostorHint !== false;
-            originalState = JSON.stringify({ players, impostorCount, impostorHint });
+            gameMode = state.gameMode || 'clasico';
+            originalState = JSON.stringify({ players, impostorCount, srBlancoCount, impostorHint });
+
+            // Configure UI based on game mode
+            if (gameMode === 'misterio') {
+                document.getElementById('srBlancoSection').style.display = 'block';
+            } else if (gameMode === 'caos') {
+                // Hide impostor count and hint in Chaos mode
+                document.getElementById('impostorSection').style.display = 'none';
+                document.getElementById('hintSection').style.display = 'none';
+                document.getElementById('chaosNotice').style.display = 'block';
+            }
+
             renderPlayers();
             updateImpostorUI();
+            updateSrBlancoUI();
             updateHintUI();
         }
 
@@ -91,7 +147,7 @@
             players.push({ id: Date.now(), name });
             input.value = '';
             renderPlayers();
-            updateMaxImpostors();
+            updateMaxCounts();
         }
 
         function updatePlayerName(id, name) {
@@ -109,27 +165,108 @@
             if (players.length <= 3) return;
             players = players.filter(p => p.id !== id);
             renderPlayers();
-            updateMaxImpostors();
+            updateMaxCounts();
+        }
+
+        // Calculate max bad guys - minimum 2 civilians required
+        function getMaxBadGuys() {
+            return Math.max(1, players.length - 2);
         }
 
         function changeImpostorCount(delta) {
-            const max = Math.max(1, Math.floor((players.length - 1) / 2));
-            impostorCount = Math.max(1, Math.min(max, impostorCount + delta));
+            const maxBad = getMaxBadGuys();
+            const currentBad = impostorCount + srBlancoCount;
+
+            if (delta > 0 && currentBad >= maxBad) return;
+
+            const newCount = impostorCount + delta;
+
+            // In Mystery mode: can be 0 if there's at least 1 Sr. Blanco
+            if (gameMode === 'misterio') {
+                if (newCount < 0) return;
+                if (newCount === 0 && srBlancoCount === 0) return; // Need at least 1 bad guy
+                impostorCount = newCount;
+            } else {
+                // In Classic mode: minimum 1 impostor
+                if (newCount < 1) return;
+                impostorCount = newCount;
+            }
+
             updateImpostorUI();
+            updateSrBlancoUI();
             checkChanges();
         }
 
-        function updateMaxImpostors() {
-            const max = Math.max(1, Math.floor((players.length - 1) / 2));
-            if (impostorCount > max) impostorCount = max;
+        function changeSrBlancoCount(delta) {
+            const maxBad = getMaxBadGuys();
+            const currentBad = impostorCount + srBlancoCount;
+
+            if (delta > 0 && currentBad >= maxBad) return;
+
+            const newCount = srBlancoCount + delta;
+            if (newCount < 0) return;
+
+            // Need at least 1 bad guy total
+            if (newCount === 0 && impostorCount === 0) return;
+
+            srBlancoCount = newCount;
+
             updateImpostorUI();
+            updateSrBlancoUI();
+            checkChanges();
+        }
+
+        function updateMaxCounts() {
+            const maxBad = getMaxBadGuys();
+            const currentBad = impostorCount + srBlancoCount;
+
+            if (currentBad > maxBad) {
+                // Reduce sr blanco first, then impostors
+                const excess = currentBad - maxBad;
+                if (srBlancoCount >= excess) {
+                    srBlancoCount -= excess;
+                } else {
+                    impostorCount -= (excess - srBlancoCount);
+                    srBlancoCount = 0;
+                }
+            }
+
+            // Ensure minimum 1 bad guy
+            if (impostorCount + srBlancoCount < 1) {
+                if (gameMode === 'misterio') {
+                    srBlancoCount = 1;
+                } else {
+                    impostorCount = 1;
+                }
+            }
+
+            updateImpostorUI();
+            updateSrBlancoUI();
         }
 
         function updateImpostorUI() {
             document.getElementById('impostorCount').textContent = impostorCount;
-            const max = Math.max(1, Math.floor((players.length - 1) / 2));
-            document.getElementById('decreaseImpostor').disabled = impostorCount <= 1;
-            document.getElementById('increaseImpostor').disabled = impostorCount >= max;
+            const maxBad = getMaxBadGuys();
+            const currentBad = impostorCount + srBlancoCount;
+
+            // In Mystery mode, min can be 0 if there's a Sr. Blanco
+            const minImpostor = (gameMode === 'misterio' && srBlancoCount > 0) ? 0 :
+                (gameMode === 'misterio' ? 0 : 1);
+
+            document.getElementById('decreaseImpostor').disabled = impostorCount <= minImpostor ||
+                (impostorCount === 0) || (impostorCount + srBlancoCount <= 1);
+            document.getElementById('increaseImpostor').disabled = currentBad >= maxBad;
+        }
+
+        function updateSrBlancoUI() {
+            document.getElementById('srBlancoCount').textContent = srBlancoCount;
+            const maxBad = getMaxBadGuys();
+            const currentBad = impostorCount + srBlancoCount;
+
+            // Can decrease to 0 if there's at least 1 impostor
+            document.getElementById('decreaseSrBlanco').disabled = srBlancoCount <= 0 ||
+                (srBlancoCount + impostorCount <= 1);
+            document.getElementById('increaseSrBlanco').disabled = currentBad >= maxBad;
         }
 
         function toggleHint() {
@@ -144,7 +281,7 @@
         }
 
         function checkChanges() {
-            const currentState = JSON.stringify({ players, impostorCount, impostorHint });
+            const currentState = JSON.stringify({ players, impostorCount, srBlancoCount, impostorHint });
             hasChanges = currentState !== originalState;
             document.getElementById('saveBtn').textContent = hasChanges ? 'Guardar' : 'Cerrar';
         }
@@ -153,6 +290,7 @@
             const state = getGameState();
             state.players = players;
             state.impostorCount = impostorCount;
+            state.srBlancoCount = srBlancoCount;
             state.impostorHint = impostorHint;
             saveGameState(state);
             goBack();
