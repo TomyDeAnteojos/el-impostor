@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>El Impostor - Juego de Mesa Digital</title>
+    <meta name="description" content="El Impostor - Un emocionante juego de deducción social para jugar con amigos">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div class="loading-screen">
+        <div class="loading-logo">
+            <div style="font-size: 5rem;">🎭</div>
+        </div>
+        <div class="loading-container">
+            <div class="loading-bar-wrapper">
+                <div class="loading-bar"></div>
+            </div>
+            <div class="loading-percentage">0%</div>
+        </div>
+    </div>
+
+    <!-- Main Menu -->
+    <div class="container fade-in">
+        <header class="header">
+            <h1>El Impostor</h1>
+            <p>¿Quién es el impostor entre nosotros?</p>
+        </header>
+
+        <div class="menu-options">
+            <a href="modo-juego.html" class="menu-option">
+                <div class="menu-option-content">
+                    <div class="menu-option-icon mode">🎮</div>
+                    <div class="menu-option-text">
+                        <h3>Modo de Juego</h3>
+                        <p data-value="mode">Clásico</p>
+                    </div>
+                </div>
+                <span class="menu-option-arrow">›</span>
+            </a>
+
+            <a href="jugadores.html" class="menu-option">
+                <div class="menu-option-content">
+                    <div class="menu-option-icon players">👥</div>
+                    <div class="menu-option-text">
+                        <h3>Jugadores</h3>
+                        <p data-value="players">3 jugadores</p>
+                    </div>
+                </div>
+                <span class="menu-option-arrow">›</span>
+            </a>
+
+            <a href="paquetes.html" class="menu-option">
+                <div class="menu-option-content">
+                    <div class="menu-option-icon packages">📦</div>
+                    <div class="menu-option-text">
+                        <h3>Paquetes</h3>
+                        <p data-value="packages">23/23 paquetes</p>
+                    </div>
+                </div>
+                <span class="menu-option-arrow">›</span>
+            </a>
+
+            <a href="duracion.html" class="menu-option">
+                <div class="menu-option-content">
+                    <div class="menu-option-icon duration">⏱️</div>
+                    <div class="menu-option-text">
+                        <h3>Duración</h3>
+                        <p data-value="duration">3 minutos</p>
+                    </div>
+                </div>
+                <span class="menu-option-arrow">›</span>
+            </a>
+        </div>
+
+        <button class="play-button" onclick="location.href='juego.html'">
+            🚀 Jugar
+        </button>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Juego - El Impostor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body>
+    <!-- Role Reveal Screen -->
+    <div id="revealScreen" class="container">
+        <div class="game-container">
+            <p class="player-turn-indicator">Turno de</p>
+            <h2 class="player-name-display" id="currentPlayerName">Jugador 1</h2>
+
+            <div class="card-reveal" id="cardReveal">
+                <div class="card-front" id="cardFront">
+                    <div class="card-front-icon">🎭</div>
+                    <p class="card-front-text">Desliza hacia arriba para ver tu rol</p>
+                    <div class="card-front-arrow">⬆️</div>
+                </div>
+                <div class="card-back" id="cardBack">
+                    <div class="role-badge" id="roleBadge">CIVIL</div>
+                    <div class="secret-word" id="secretWord">PALABRA</div>
+                    <p class="secret-hint" id="secretHint">La palabra es secreta. Da pistas sin revelarla.</p>
+                </div>
+            </div>
+
+            <button class="next-player-btn" id="nextPlayerBtn" onclick="nextPlayer()">Jugador Siguiente</button>
+        </div>
+    </div>
+
+    <!-- Timer Screen -->
+    <div id="timerScreen" class="container" style="display:none;">
+        <div class="timer-container">
+            <div class="timer-display" id="timerDisplay">03:00</div>
+            <p class="timer-label">Tiempo restante</p>
+            <div class="timer-progress">
+                <div class="timer-progress-bar" id="timerProgress"></div>
+            </div>
+            <button class="vote-btn" onclick="showVoting()">🗳️ Votar</button>
+        </div>
+    </div>
+
+    <!-- Voting Screen -->
+    <div id="votingScreen" class="container" style="display:none;">
+        <div class="page-header">
+            <h2>¿Quién es el impostor?</h2>
+        </div>
+        <div class="voting-list" id="votingList"></div>
+        <div class="bottom-actions">
+            <div class="container-inner">
+                <button class="btn btn-secondary" onclick="hideVoting()">Cancelar</button>
+                <button class="btn btn-primary" onclick="confirmVote()">Eliminar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Result Screen -->
+    <div id="resultScreen" class="container" style="display:none;">
+        <div class="result-container">
+            <div class="result-icon" id="resultIcon">🎉</div>
+            <h2 class="result-title" id="resultTitle">¡Victoria!</h2>
+            <p class="result-message" id="resultMessage">Los civiles han ganado</p>
+            <p class="result-word" id="resultWord">La palabra era: EJEMPLO</p>
+            <div class="result-actions">
+                <button class="result-btn primary" onclick="playAgain()">Jugar de nuevo</button>
+                <button class="result-btn secondary" onclick="goToMenu()">Menú principal</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/game.js"></script>
+</body>
+
+</html>

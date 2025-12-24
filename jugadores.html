@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Jugadores - El Impostor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body>
+    <div class="container fade-in">
+        <div class="page-header">
+            <button class="back-button" onclick="goBack()">←</button>
+            <h2>Jugadores</h2>
+        </div>
+
+        <div class="add-player-section">
+            <input type="text" id="playerName" placeholder="Nombre del jugador" maxlength="20">
+            <button class="add-player-btn" onclick="addPlayer()">Añadir</button>
+        </div>
+
+        <div class="players-list" id="playersList"></div>
+
+        <div class="settings-section">
+            <h4>Cantidad de Impostores</h4>
+            <div class="counter-control">
+                <button class="counter-btn" id="decreaseImpostor" onclick="changeImpostorCount(-1)">−</button>
+                <span class="counter-value" id="impostorCount">1</span>
+                <button class="counter-btn" id="increaseImpostor" onclick="changeImpostorCount(1)">+</button>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <div class="toggle-container">
+                <span>Pista para impostores</span>
+                <div class="toggle-switch active" id="hintToggle" onclick="toggleHint()"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="bottom-actions">
+        <div class="container-inner">
+            <button class="btn btn-primary" id="saveBtn" onclick="saveAndClose()">Cerrar</button>
+        </div>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        let players = [];
+        let impostorCount = 1;
+        let impostorHint = true;
+        let hasChanges = false;
+        let originalState = null;
+
+        function init() {
+            const state = getGameState();
+            players = [...state.players];
+            impostorCount = state.impostorCount || 1;
+            impostorHint = state.impostorHint !== false;
+            originalState = JSON.stringify({ players, impostorCount, impostorHint });
+            renderPlayers();
+            updateImpostorUI();
+            updateHintUI();
+        }
+
+        function renderPlayers() {
+            const list = document.getElementById('playersList');
+            list.innerHTML = players.map((p, i) => `
+                <div class="player-item" data-id="${p.id}">
+                    <div class="player-number">${i + 1}</div>
+                    <div class="player-name">
+                        <input type="text" value="${p.name}" onchange="updatePlayerName(${p.id}, this.value)" maxlength="20">
+                    </div>
+                    <div class="player-actions">
+                        <button class="player-action-btn edit" onclick="focusPlayer(${p.id})">✏️</button>
+                        <button class="player-action-btn delete" onclick="deletePlayer(${p.id})" ${players.length <= 3 ? 'disabled style="opacity:0.3"' : ''}>✕</button>
+                    </div>
+                </div>
+            `).join('');
+            checkChanges();
+        }
+
+        function addPlayer() {
+            const input = document.getElementById('playerName');
+            const name = input.value.trim() || `Jugador ${players.length + 1}`;
+            players.push({ id: Date.now(), name });
+            input.value = '';
+            renderPlayers();
+            updateMaxImpostors();
+        }
+
+        function updatePlayerName(id, name) {
+            const player = players.find(p => p.id === id);
+            if (player) player.name = name;
+            checkChanges();
+        }
+
+        function focusPlayer(id) {
+            const item = document.querySelector(`[data-id="${id}"] input`);
+            if (item) { item.focus(); item.select(); }
+        }
+
+        function deletePlayer(id) {
+            if (players.length <= 3) return;
+            players = players.filter(p => p.id !== id);
+            renderPlayers();
+            updateMaxImpostors();
+        }
+
+        function changeImpostorCount(delta) {
+            const max = Math.max(1, Math.floor((players.length - 1) / 2));
+            impostorCount = Math.max(1, Math.min(max, impostorCount + delta));
+            updateImpostorUI();
+            checkChanges();
+        }
+
+        function updateMaxImpostors() {
+            const max = Math.max(1, Math.floor((players.length - 1) / 2));
+            if (impostorCount > max) impostorCount = max;
+            updateImpostorUI();
+        }
+
+        function updateImpostorUI() {
+            document.getElementById('impostorCount').textContent = impostorCount;
+            const max = Math.max(1, Math.floor((players.length - 1) / 2));
+            document.getElementById('decreaseImpostor').disabled = impostorCount <= 1;
+            document.getElementById('increaseImpostor').disabled = impostorCount >= max;
+        }
+
+        function toggleHint() {
+            impostorHint = !impostorHint;
+            updateHintUI();
+            checkChanges();
+        }
+
+        function updateHintUI() {
+            const toggle = document.getElementById('hintToggle');
+            toggle.classList.toggle('active', impostorHint);
+        }
+
+        function checkChanges() {
+            const currentState = JSON.stringify({ players, impostorCount, impostorHint });
+            hasChanges = currentState !== originalState;
+            document.getElementById('saveBtn').textContent = hasChanges ? 'Guardar' : 'Cerrar';
+        }
+
+        function saveAndClose() {
+            const state = getGameState();
+            state.players = players;
+            state.impostorCount = impostorCount;
+            state.impostorHint = impostorHint;
+            saveGameState(state);
+            goBack();
+        }
+
+        function goBack() {
+            window.location.href = 'index.html';
+        }
+
+        init();
+    </script>
+</body>
+
+</html>
