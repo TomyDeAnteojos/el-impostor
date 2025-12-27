@@ -29,7 +29,8 @@ let gameState = {
     selectedVote: null,
     gameMode: 'clasico',
     impostorHint: true,
-    pendingSrBlanco: null
+    pendingSrBlanco: null,
+    pendingElimination: null
 };
 
 // Temporary state for forms
@@ -456,6 +457,7 @@ function startGame() {
     gameState.eliminated = [];
     gameState.currentPlayerIndex = 0;
     gameState.pendingSrBlanco = null;
+    gameState.pendingElimination = null;
 
     // Select random word
     const selectedPkgs = config.selectedPackages && config.selectedPackages.length > 0
@@ -523,19 +525,25 @@ function setupCardReveal() {
     let startY = 0;
     let currentY = 0;
     let isDragging = false;
-    let hasRevealed = false;
     let hasMoved = false;
+    let canProceed = false;
 
     function onStart(e) {
-        if (hasRevealed) return;
         isDragging = true;
         hasMoved = false;
         startY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
         currentY = startY;
+
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onEnd);
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('touchend', onEnd);
+        window.addEventListener('touchcancel', onEnd);
     }
 
     function onMove(e) {
-        if (!isDragging || hasRevealed) return;
+        if (!isDragging) return;
+        if (e.type === 'touchmove') e.preventDefault();
         currentY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
         hasMoved = true;
         const diff = startY - currentY;
@@ -545,36 +553,31 @@ function setupCardReveal() {
             front.style.transform = `translateY(-${moveAmount}px)`;
             back.style.transform = `translateY(-${moveAmount}px)`;
         }
+
+        if (diff > 150 && !canProceed) {
+            canProceed = true;
+            nextBtn.classList.add('visible');
+        }
     }
 
     function onEnd() {
-        if (!isDragging || hasRevealed) return;
+        if (!isDragging) return;
         isDragging = false;
 
-        if (!hasMoved) {
-            return;
-        }
+        if (!hasMoved) return;
 
-        const diff = startY - currentY;
-        if (diff > 150) {
-            hasRevealed = true;
-            front.style.transform = 'translateY(-400px)';
-            back.style.transform = 'translateY(-400px)';
-            nextBtn.classList.add('visible');
-        } else {
-            front.style.transform = 'translateY(0)';
-            back.style.transform = 'translateY(0)';
-        }
+        front.style.transform = 'translateY(0)';
+        back.style.transform = 'translateY(0)';
+
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onEnd);
+        window.removeEventListener('touchmove', onMove);
+        window.removeEventListener('touchend', onEnd);
+        window.removeEventListener('touchcancel', onEnd);
     }
 
     newCard.addEventListener('mousedown', onStart);
-    newCard.addEventListener('mousemove', onMove);
-    newCard.addEventListener('mouseup', onEnd);
-    newCard.addEventListener('mouseleave', onEnd);
-
     newCard.addEventListener('touchstart', onStart, { passive: true });
-    newCard.addEventListener('touchmove', onMove, { passive: true });
-    newCard.addEventListener('touchend', onEnd);
 }
 
 function resetCardReveal() {
@@ -724,7 +727,8 @@ function confirmVote() {
         return;
     }
 
-    processElimination(votedIndex);
+    gameState.pendingElimination = votedIndex;
+    showEliminationModal(votedIndex);
 }
 
 function processElimination(votedIndex) {
@@ -765,6 +769,47 @@ function showSrBlancoModal() {
 
 function hideSrBlancoModal() {
     document.getElementById('srBlancoModal').classList.remove('active');
+}
+
+function showEliminationModal(playerIndex) {
+    const modal = document.getElementById('eliminationModal');
+    const player = gameState.players[playerIndex];
+    const isImpostor = gameState.impostors.includes(playerIndex);
+    const isSrBlanco = gameState.srBlancos.includes(playerIndex);
+
+    const nameEl = document.getElementById('eliminationPlayerName');
+    const badgeEl = document.getElementById('eliminationRoleBadge');
+    const textEl = document.getElementById('eliminationRoleText');
+
+    nameEl.textContent = player.name;
+
+    if (isSrBlanco) {
+        badgeEl.textContent = 'SR. BLANCO';
+        badgeEl.className = 'role-badge sr-blanco';
+        textEl.textContent = 'Era Sr. Blanco';
+    } else if (isImpostor) {
+        badgeEl.textContent = 'IMPOSTOR';
+        badgeEl.className = 'role-badge impostor';
+        textEl.textContent = 'Era Impostor';
+    } else {
+        badgeEl.textContent = 'CIVIL';
+        badgeEl.className = 'role-badge civil';
+        textEl.textContent = 'Era Civil';
+    }
+
+    modal.classList.add('active');
+}
+
+function hideEliminationModal() {
+    document.getElementById('eliminationModal').classList.remove('active');
+}
+
+function confirmElimination() {
+    if (gameState.pendingElimination === null) return;
+    const votedIndex = gameState.pendingElimination;
+    gameState.pendingElimination = null;
+    hideEliminationModal();
+    processElimination(votedIndex);
 }
 
 function submitSrBlancoGuess() {
